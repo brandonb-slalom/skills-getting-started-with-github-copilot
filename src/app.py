@@ -72,7 +72,7 @@ activities = {
     "Science Olympiad": {
         "description": "Prepare for science competitions across a range of disciplines",
         "schedule": "Mondays, 3:30 PM - 5:00 PM",
-        "max_participants": 20,
+        "max_participants": 22,
         "participants": []
     }
 }
