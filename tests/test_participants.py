@@ -1,35 +1,33 @@
-from unittest import TestCase
-from unittest.mock import patch
-
-from fastapi.testclient import TestClient
-
-from src.app import activities, app
+import pytest
 
 
-class UnregisterParticipantTests(TestCase):
-    def test_unregister_removes_only_the_selected_registration(self):
-        email = "student+club@example.com"
-        other_email = "other@example.com"
-        registrations = {
-            "Test Club": {"participants": [email, other_email]},
-            "Other Club": {"participants": [email]},
-        }
+def test_unregister_removes_only_the_selected_registration(client):
+    email = "student+club@example.com"
 
-        with patch.dict(activities, registrations, clear=True), TestClient(app) as client:
-            response = client.delete("/activities/Test%20Club/participants", params={"email": email})
-            self.assertEqual(response.status_code, 200)
+    response = client.delete("/activities/Test%20Club/participants", params={"email": email})
 
-            updated = client.get("/activities").json()
-            self.assertEqual(updated["Test Club"]["participants"], [other_email])
-            self.assertEqual(updated["Other Club"]["participants"], [email])
+    assert response.status_code == 200
+    updated = client.get("/activities").json()
+    assert updated["Test Club"]["participants"] == ["other@example.com"]
+    assert updated["Other Club"]["participants"] == [email]
 
-            response = client.post("/activities/Test%20Club/signup", params={"email": email})
-            self.assertEqual(response.status_code, 200)
 
-    def test_unregister_reports_missing_activity_or_participant(self):
-        with patch.dict(activities, {"Test Club": {"participants": []}}, clear=True), TestClient(app) as client:
-            for name, detail in [("Missing", "Activity not found"), ("Test%20Club", "Participant not found")]:
-                with self.subTest(activity=name):
-                    response = client.delete(f"/activities/{name}/participants", params={"email": "student@example.com"})
-                    self.assertEqual(response.status_code, 404)
-                    self.assertEqual(response.json(), {"detail": detail})
+def test_participant_can_sign_up_again_after_unregistering(client):
+    params = {"email": "student+club@example.com"}
+    client.delete("/activities/Test%20Club/participants", params=params).raise_for_status()
+
+    response = client.post("/activities/Test%20Club/signup", params=params)
+
+    assert response.status_code == 200
+    assert params["email"] in client.get("/activities").json()["Test Club"]["participants"]
+
+
+@pytest.mark.parametrize(
+    ("name", "detail"),
+    [("Missing", "Activity not found"), ("Test%20Club", "Participant not found")],
+)
+def test_unregister_reports_missing_activity_or_participant(client, name, detail):
+    response = client.delete(f"/activities/{name}/participants", params={"email": "student@example.com"})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": detail}
